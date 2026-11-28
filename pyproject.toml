@@ -1,0 +1,17 @@
+[project]
+name = "pythretrive"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "nithishsundar3105-pixel", email = "nithishsundar3105@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+pythretrive = "pythretrive:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"

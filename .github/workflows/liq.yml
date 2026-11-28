@@ -1,0 +1,99 @@
+
+name: Liquidity Scanner
+
+on:
+  workflow_dispatch:
+    inputs:
+      start_date:
+        description: "Start date (YYYY-MM-DD)"
+        required: true
+        default: "2021-04-24"
+
+      end_date:
+        description: "End date (YYYY-MM-DD)"
+        required: true
+        default: "2026-11-27"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: liquidity-scanner-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.WORKFLOW_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Run liquidity scanner
+        id: scanner
+        env:
+          START_DATE: ${{ inputs.start_date }}
+          END_DATE: ${{ inputs.end_date }}
+        run: |
+          start_time=$(date +%s)
+
+          d="$START_DATE"
+          end="$END_DATE"
+
+          while [[ "$d" < "$end" || "$d" == "$end" ]]; do
+
+              elapsed=$(( $(date +%s) - start_time ))
+
+              # Stop after 5 hours 30 minutes.
+              if (( elapsed >= 19800 )); then
+                  echo "Time limit approaching. Continuing from $d"
+                  echo "next_date=$d" >> "$GITHUB_OUTPUT"
+                  break
+              fi
+
+              echo "================================"
+              echo "Processing date: $d"
+              echo "================================"
+
+              python3 src/liq.py "$d"
+
+              # Commit results after each date.
+              git add worth/
+
+              if ! git diff --cached --quiet; then
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+                  git commit -m "Update liquidity records: $d"
+                  git push origin "HEAD:${GITHUB_REF_NAME}"
+              fi
+
+              d=$(date -d "$d + 1 day" +%F)
+
+          done
+
+      - name: Automatically continue
+        if: steps.scanner.outputs.next_date != ''
+        env:
+          GH_TOKEN: ${{ secrets.WORKFLOW_TOKEN }}
+          NEXT_DATE: ${{ steps.scanner.outputs.next_date }}
+          END_DATE: ${{ inputs.end_date }}
+        run: |
+          echo "Starting continuation from $NEXT_DATE"
+
+          gh workflow run liquidity.yml \
+            --ref "$GITHUB_REF_NAME" \
+            -f start_date="$NEXT_DATE" \
+            -f end_date="$END_DATE"
