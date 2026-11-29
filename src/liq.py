@@ -319,6 +319,11 @@ def main():
         if not valid_address(address):
             continue
 
+        # Exclude addresses ending with 4444.
+
+        if address.lower().endswith("4444"):
+            continue
+
         key = address.lower()
 
         if key in seen:
