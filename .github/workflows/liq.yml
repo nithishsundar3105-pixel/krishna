@@ -93,7 +93,7 @@ jobs:
         run: |
           echo "Starting continuation from $NEXT_DATE"
 
-          gh workflow run liquidity.yml \
+          gh workflow run liq.yml \
             --ref "$GITHUB_REF_NAME" \
             -f start_date="$NEXT_DATE" \
             -f end_date="$END_DATE"
